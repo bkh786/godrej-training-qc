@@ -26,7 +26,8 @@ SHAREPOINT_URLS = {
     "index": "https://teamchannelplay-my.sharepoint.com/:x:/g/personal/bikash_roy1_channelplay_in/IQDsjxwwJGMDQqh9FnUOqXdUAYdpbxXCMaVqCJtOGT7rnis?e=IKqrM6&download=1",
     "training": "https://teamchannelplay-my.sharepoint.com/:x:/g/personal/bikash_roy1_channelplay_in/IQBRmCEH6nI8TLFuK-RVqPu0ATXbidF7rGfITZvpZH7PyAA?download=1",
     "program_performance": "https://teamchannelplay-my.sharepoint.com/:x:/g/personal/bikash_roy1_channelplay_in/IQB-EkkYdgTFQphMhXNUEfKSAWIldx1iKI_TWThpQI42w8E?e=2dQVkl&download=1",
-    "branch": "https://teamchannelplay-my.sharepoint.com/:x:/g/personal/bikash_roy1_channelplay_in/IQB-EkkYdgTFQphMhXNUEfKSAWIldx1iKI_TWThpQI42w8E?e=2dQVkl&download=1"
+    "branch": "https://teamchannelplay-my.sharepoint.com/:x:/g/personal/bikash_roy1_channelplay_in/IQB-EkkYdgTFQphMhXNUEfKSAWIldx1iKI_TWThpQI42w8E?e=2dQVkl&download=1",
+    "heatmap": "https://teamchannelplay-my.sharepoint.com/:x:/g/personal/bikash_roy1_channelplay_in/IQB-EkkYdgTFQphMhXNUEfKSAWIldx1iKI_TWThpQI42w8E?e=2dQVkl&download=1"
 }
 
 ONEDRIVE_BASE = "/Users/bikash/Library/CloudStorage/OneDrive-ChannelplayLimited/My Laptop/0 Active Projects/Godrej VM 100838/0 Project 2.0/Reports for dashboard"
@@ -45,6 +46,10 @@ LOCAL_FALLBACKS = {
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "Godrej VM Productivity Report.xlsb"),
     ],
     "branch": [
+        os.path.join(ONEDRIVE_BASE, "Ops Reports", "Godrej VM Productivity Report.xlsb"),
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "Godrej VM Productivity Report.xlsb"),
+    ],
+    "heatmap": [
         os.path.join(ONEDRIVE_BASE, "Ops Reports", "Godrej VM Productivity Report.xlsb"),
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "Godrej VM Productivity Report.xlsb"),
     ]
@@ -346,10 +351,181 @@ def sync_branch(opener):
                     rows.append(r_vals)
             embed_sample_data("branch.html", rows)
 
+
+def _parse_lat_lng(raw):
+    s = _norm(raw)
+    if not s or s in ("-", "0", "0,0", "0 0"):
+        return None
+    parts = [p.strip() for p in re.split(r"[,;|]+", s) if p.strip()]
+    if len(parts) < 2:
+        parts = [p.strip() for p in s.split() if p.strip()]
+    if len(parts) < 2:
+        return None
+    try:
+        lat = float(parts[0])
+        lng = float(parts[1])
+    except ValueError:
+        return None
+    if lat == 0.0 and lng == 0.0:
+        return None
+    if not (6.0 <= lat <= 38.0 and 68.0 <= lng <= 98.0):
+        return None
+    return round(lat, 6), round(lng, 6)
+
+
+def _code_str(v):
+    if v is None or v == "":
+        return ""
+    if isinstance(v, (int, float)):
+        return str(int(round(v)))
+    s = _norm(v)
+    return re.sub(r"\.0+$", "", s)
+
+
+def _norm_visit_status(v):
+    s = _norm(v)
+    low = s.lower()
+    if low == "productive":
+        return "Productive"
+    if low == "unproductive":
+        return "Unproductive"
+    if low in ("visit pending", "pending"):
+        return "Visit Pending"
+    return s or "Visit Pending"
+
+
+def sync_heatmap(opener):
+    print("\n--- Syncing heatmap.html (Outlet Heat Map & Location PIN — PJP List) ---")
+    data = fetch_url_data(opener, SHAREPOINT_URLS["heatmap"], LOCAL_FALLBACKS.get("heatmap"), timeout=90, label="VM Productivity (heatmap PJP List)")
+    with open_workbook(io.BytesIO(data)) as wb:
+        pjp_sheet = next((s for s in wb.sheets if s.strip().lower() == "pjp list"), None)
+        if not pjp_sheet:
+            raise ValueError(f"Could not find 'PJP List' sheet in workbook. Available: {wb.sheets}")
+        with wb.get_sheet(pjp_sheet) as sheet:
+            all_rows = [[c.v for c in row] for row in sheet.rows()]
+
+    if not all_rows:
+        raise ValueError("PJP List sheet is empty.")
+
+    hdr_lower = [_norm(h).lower() for h in all_rows[0]]
+
+    # Resolve duplicate 'Visit Status' column by inspecting values for Productive/Unproductive/Visit Pending
+    vs_indices = [i for i, h in enumerate(hdr_lower) if h == "visit status"]
+    vs_col = vs_indices[0] if vs_indices else -1
+    if len(vs_indices) > 1:
+        target_tokens = {"productive", "unproductive", "visit pending"}
+        matching_cols = []
+        for idx in vs_indices:
+            hits = sum(
+                1 for r in all_rows[1:600]
+                if idx < len(r) and _norm(r[idx]).lower() in target_tokens
+            )
+            if hits > 0:
+                matching_cols.append(idx)
+        vs_col = matching_cols[-1] if matching_cols else vs_indices[-1]
+
+    def col_idx(name):
+        try:
+            return hdr_lower.index(name.lower())
+        except ValueError:
+            return -1
+
+    idx_br = col_idx("branch")
+    idx_sc = col_idx("store code")
+    idx_sh = col_idx("shop code")
+    idx_sn = col_idx("store name")
+    idx_ct = col_idx("store city")
+    idx_st = col_idx("store state")
+    idx_zn = col_idx("zone")
+    idx_cat = col_idx("store category")
+    idx_ch = col_idx("channel type")
+    idx_sub = col_idx("store sub category")
+    idx_tt = col_idx("town type")
+    idx_uc = col_idx("user code")
+    idx_un = col_idx("user name")
+    idx_vb = col_idx("vm base")
+    idx_aom = col_idx("aom")
+    idx_tmm = col_idx("tmm mapping")
+    idx_lvd = col_idx("last visit date")
+    idx_nvd = col_idx("nov visit date")
+    idx_rmk = col_idx("last visit remarks (by aom)")
+    idx_act = col_idx("active status")
+    idx_dc = col_idx("last visit - display count")
+    idx_sop = col_idx("sop")
+    idx_pv = col_idx("planned visits")
+    idx_ps = col_idx("planned status")
+    idx_vc = col_idx("visit count")
+    idx_ll = next((i for i, h in enumerate(hdr_lower) if h == "latitude/longitude" or ("lat" in h and "long" in h)), -1)
+
+    def cell(r, i):
+        return r[i] if 0 <= i < len(r) else None
+
+    plotted = []
+    total_stores = 0
+    skipped_coords = 0
+
+    for r in all_rows[1:]:
+        sn = _norm(cell(r, idx_sn))
+        sc = _code_str(cell(r, idx_sc))
+        sh = _code_str(cell(r, idx_sh))
+        br = _norm(cell(r, idx_br))
+        if not sn and not sc and not sh and not br:
+            continue
+        total_stores += 1
+        coords = _parse_lat_lng(cell(r, idx_ll))
+        if not coords:
+            skipped_coords += 1
+            continue
+        plotted.append({
+            "br": br,
+            "sc": sc,
+            "sh": sh,
+            "sn": sn,
+            "ct": _norm(cell(r, idx_ct)),
+            "st": _norm(cell(r, idx_st)),
+            "zn": _norm(cell(r, idx_zn)),
+            "cat": _norm(cell(r, idx_cat)),
+            "ch": _norm(cell(r, idx_ch)),
+            "sub": _norm(cell(r, idx_sub)),
+            "tt": _norm(cell(r, idx_tt)),
+            "uc": _code_str(cell(r, idx_uc)),
+            "un": _norm(cell(r, idx_un)),
+            "vb": _norm(cell(r, idx_vb)),
+            "aom": _norm(cell(r, idx_aom)),
+            "tmm": _norm(cell(r, idx_tmm)),
+            "lvd": _xl_date(cell(r, idx_lvd)),
+            "nvd": _xl_date(cell(r, idx_nvd)),
+            "vs": _norm_visit_status(cell(r, vs_col)),
+            "rmk": _norm(cell(r, idx_rmk)),
+            "act": _norm(cell(r, idx_act)),
+            "dc": int(_num(cell(r, idx_dc))),
+            "sop": int(_num(cell(r, idx_sop))),
+            "pv": int(_num(cell(r, idx_pv))),
+            "ps": _norm(cell(r, idx_ps)),
+            "vc": int(_num(cell(r, idx_vc))),
+            "lat": coords[0],
+            "lng": coords[1],
+        })
+
+    payload = {
+        "meta": {
+            "preFiltered": True,
+            "sheetName": pjp_sheet,
+            "visitStatusColIndex": vs_col,
+            "totalStores": total_stores,
+            "plottedStores": len(plotted),
+            "skippedCoords": skipped_coords,
+            "syncedAt": datetime.datetime.now().strftime("%d %b %Y, %I:%M %p"),
+        },
+        "rows": plotted,
+    }
+    print(f"  {len(plotted):,} plotted stores, {skipped_coords:,} skipped invalid/missing coords (of {total_stores:,} stores, Visit Status col={vs_col})")
+    embed_sample_data("heatmap.html", payload)
+
 def auto_push_to_github():
     print("\n--- Pushing updates to GitHub ---")
     try:
-        subprocess.run(["git", "add", "index.html", "training.html", "m_score.html", "program_performance.html", "branch.html", "sync_datasets.py"], check=True)
+        subprocess.run(["git", "add", "index.html", "training.html", "m_score.html", "program_performance.html", "branch.html", "heatmap.html", "sync_datasets.py"], check=True)
         # Check if there are changes to commit
         res = subprocess.run(["git", "diff", "--staged", "--quiet"])
         if res.returncode != 0:
@@ -385,6 +561,7 @@ def run_sync_once():
         ("training.html (Training Details)", sync_training),
         ("program_performance.html (VM Performance)", sync_program_performance),
         ("branch.html (Branch Performance)", sync_branch),
+        ("heatmap.html (Outlet Heat Map)", sync_heatmap),
     ]
 
     success_count = 0
