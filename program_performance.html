@@ -716,6 +716,15 @@
             </div>
             <div class="compact-filter-item">
               <span class="compact-filter-label">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/></svg>
+                BRANCH NAME
+              </span>
+              <select class="compact-filter-select" id="filterBranch">
+                <option value="">All Branches</option>
+              </select>
+            </div>
+            <div class="compact-filter-item">
+              <span class="compact-filter-label">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 AOM
               </span>
@@ -1128,6 +1137,72 @@
       </div>
 
       <!-- ============================================================ -->
+      <!-- COMPLETE RANK REPORT — FIELD WORKFORCE MASTER ROSTER -->
+      <!-- ============================================================ -->
+      <div class="section">
+        <div class="perf-table-card">
+          <div class="perf-table-title">
+            <span style="display:flex; align-items:center; gap:8px;">
+              <span style="font-size:18px;">📋</span>
+              <span>Complete Rank Report — Field Workforce Master Roster</span>
+            </span>
+            <button class="page-btn" id="btnExportCSV" style="display:inline-flex; align-items:center; gap:6px;">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+              <span>Export CSV</span>
+            </button>
+          </div>
+
+          <!-- Search & Controls -->
+          <div class="table-toolbar">
+            <div class="search-input-wrap">
+              <svg class="search-icon-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+              <input type="text" id="tableSearchInput" placeholder="Search VM, Base Town, Branch, AOM...">
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--ink-faint);">
+              <span>Rows per page:</span>
+              <select id="pageSizeSelect" style="padding:4px 8px; border-radius:4px; border:1px solid var(--surface-border); background:var(--surface-solid); color:var(--ink);">
+                <option value="15" selected>15</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="100">All</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="overflow-x:auto;">
+            <table class="perf-mini-table" id="masterTable">
+              <thead>
+                <tr>
+                  <th style="cursor:pointer;" onclick="App.sortTable('rank')">Rank ⬍</th>
+                  <th style="cursor:pointer;" onclick="App.sortTable('vm')">VM Name ⬍</th>
+                  <th style="cursor:pointer;" onclick="App.sortTable('baseTown')">Base Town ⬍</th>
+                  <th style="cursor:pointer;" onclick="App.sortTable('branch')">Branch ⬍</th>
+                  <th style="cursor:pointer;" onclick="App.sortTable('aom')">AOM ⬍</th>
+                  <th style="cursor:pointer;" onclick="App.sortTable('coverage')">Coverage (Ach/Tgt) ⬍</th>
+                  <th style="cursor:pointer;" onclick="App.sortTable('visits')">Visits (Ach/Tgt) ⬍</th>
+                  <th>Prod. Visits %</th>
+                  <th>Display</th>
+                  <th>POSM</th>
+                  <th style="cursor:pointer;" onclick="App.sortTable('mandays')">Man-Days (Ach/Tgt) ⬍</th>
+                  <th>Market Hrs</th>
+                  <th style="cursor:pointer;" onclick="App.sortTable('finalAch')">Final Ach % ⬍</th>
+                </tr>
+              </thead>
+              <tbody id="masterTableBody">
+                <!-- Injected via JS -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Pagination controls -->
+          <div class="pagination-bar">
+            <span id="pageInfoText">Showing 1 to 15 of 76 records</span>
+            <div class="page-btn-group" id="paginationControls"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================================ -->
       <!-- COLUMN CHARTS (WITH INTERACTIVE CATEGORY & DRILLDOWN FILTER) -->
       <!-- ============================================================ -->
       <div class="section">
@@ -1339,69 +1414,6 @@
                 <!-- Injected via JS -->
               </tbody>
             </table>
-          </div>
-        </div>
-
-        <!-- Subsection 3: Complete Rank Report (Bottom Master Table) -->
-        <div class="perf-table-card">
-          <div class="perf-table-title">
-            <span style="display:flex; align-items:center; gap:8px;">
-              <span style="font-size:18px;">📋</span>
-              <span>Complete Rank Report — Field Workforce Master Roster</span>
-            </span>
-            <button class="page-btn" id="btnExportCSV" style="display:inline-flex; align-items:center; gap:6px;">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-              <span>Export CSV</span>
-            </button>
-          </div>
-
-          <!-- Search & Controls -->
-          <div class="table-toolbar">
-            <div class="search-input-wrap">
-              <svg class="search-icon-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-              <input type="text" id="tableSearchInput" placeholder="Search VM, Code, State, Town, AOM...">
-            </div>
-            <div style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--ink-faint);">
-              <span>Rows per page:</span>
-              <select id="pageSizeSelect" style="padding:4px 8px; border-radius:4px; border:1px solid var(--surface-border); background:var(--surface-solid); color:var(--ink);">
-                <option value="15" selected>15</option>
-                <option value="25">25</option>
-                <option value="50">50</option>
-                <option value="100">All</option>
-              </select>
-            </div>
-          </div>
-
-          <div style="overflow-x:auto;">
-            <table class="perf-mini-table" id="masterTable">
-              <thead>
-                <tr>
-                  <th style="cursor:pointer;" onclick="App.sortTable('rank')">Rank ⬍</th>
-                  <th style="cursor:pointer;" onclick="App.sortTable('vm')">VM Name ⬍</th>
-                  <th>User Code</th>
-                  <th style="cursor:pointer;" onclick="App.sortTable('aom')">AOM ⬍</th>
-                  <th style="cursor:pointer;" onclick="App.sortTable('state')">State ⬍</th>
-                  <th>Base Town</th>
-                  <th style="cursor:pointer;" onclick="App.sortTable('coverage')">Coverage (Ach/Tgt) ⬍</th>
-                  <th style="cursor:pointer;" onclick="App.sortTable('visits')">Visits (Ach/Tgt) ⬍</th>
-                  <th>Prod. Visits %</th>
-                  <th>Display</th>
-                  <th>POSM</th>
-                  <th style="cursor:pointer;" onclick="App.sortTable('mandays')">Man-Days (Ach/Tgt) ⬍</th>
-                  <th>Market Hrs</th>
-                  <th style="cursor:pointer;" onclick="App.sortTable('finalAch')">Final Ach % ⬍</th>
-                </tr>
-              </thead>
-              <tbody id="masterTableBody">
-                <!-- Injected via JS -->
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Pagination controls -->
-          <div class="pagination-bar">
-            <span id="pageInfoText">Showing 1 to 15 of 76 records</span>
-            <div class="page-btn-group" id="paginationControls"></div>
           </div>
         </div>
 
@@ -1633,8 +1645,8 @@
         return fallback;
       };
 
-      const colMonth = findCol(/^month$/i, 4);
-      const colBranch = findLastCol(/^branch$/i, 5);
+      const colMonth = findCol(/^month$/i, 0);
+      const colBranch = findLastCol(/^branch(\s*name)?$/i, 4);
       const colAOM = findCol(/^aom$/i, 6);
       const colUserCode = findCol(/user\s*code/i, 7);
       const colUserName = findCol(/user\s*name/i, 8);
@@ -1904,26 +1916,26 @@
         filterMonthEl.addEventListener('change', e => {
           State.filters.month = e.target.value;
           State.isMonthManuallySelected = true;
-          State.page = 1;
-          App.renderAll();
+          App.onFilterChange('month');
         });
       }
 
-      // Filter changes
+      // Interconnected filter changes
       document.getElementById('filterState').addEventListener('change', e => {
         State.filters.state = e.target.value;
-        State.page = 1;
-        App.renderAll();
+        App.onFilterChange('state');
+      });
+      document.getElementById('filterBranch').addEventListener('change', e => {
+        State.filters.branch = e.target.value;
+        App.onFilterChange('branch');
       });
       document.getElementById('filterAOM').addEventListener('change', e => {
         State.filters.aom = e.target.value;
-        State.page = 1;
-        App.renderAll();
+        App.onFilterChange('aom');
       });
       document.getElementById('filterVM').addEventListener('change', e => {
         State.filters.vm = e.target.value;
-        State.page = 1;
-        App.renderAll();
+        App.onFilterChange('vm');
       });
 
       // Reset
@@ -1967,8 +1979,45 @@
       });
     },
 
+    onFilterChange(changedKey) {
+      // If the newly selected filter conflicts with any other active filter (0 matching records),
+      // clear only the conflicting sibling filters so the user never gets stuck in an empty state.
+      const f = State.filters;
+      const monthRecs = State.records.filter(r => !f.month || f.month === 'all' || !r.month || r.month === f.month);
+
+      const dims = [
+        { key: 'state', field: 'state' },
+        { key: 'branch', field: 'branch' },
+        { key: 'aom', field: 'aom' },
+        { key: 'vm', field: 'userName' }
+      ];
+
+      if (changedKey === 'month') {
+        dims.forEach(d => {
+          if (f[d.key] && !monthRecs.some(r => r[d.field] === f[d.key])) {
+            f[d.key] = '';
+          }
+        });
+      } else {
+        const changedDim = dims.find(d => d.key === changedKey);
+        if (changedDim && f[changedKey]) {
+          const subset = monthRecs.filter(r => r[changedDim.field] === f[changedKey]);
+          dims.forEach(d => {
+            if (d.key !== changedKey && f[d.key] && !subset.some(r => r[d.field] === f[d.key])) {
+              f[d.key] = '';
+            }
+          });
+        }
+      }
+
+      this.updateFilterDropdowns();
+      State.page = 1;
+      this.renderAll();
+    },
+
     resetFilters() {
       State.filters.state = '';
+      State.filters.branch = '';
       State.filters.aom = '';
       State.filters.vm = '';
       // Month filter should not get cleared by any 'reset filters' button -
@@ -1979,9 +2028,7 @@
       const filterMonthEl = document.getElementById('filterMonth');
       if (filterMonthEl) filterMonthEl.value = State.filters.month;
 
-      document.getElementById('filterState').value = '';
-      document.getElementById('filterAOM').value = '';
-      document.getElementById('filterVM').value = '';
+      this.updateFilterDropdowns();
       State.page = 1;
       this.renderAll();
     },
@@ -2033,10 +2080,7 @@
       } else {
         State.filters[key] = val;
       }
-      const el = document.getElementById('filter' + key.charAt(0).toUpperCase() + key.slice(1));
-      if (el) el.value = State.filters[key];
-      State.page = 1;
-      this.renderAll();
+      this.onFilterChange(key);
     },
 
     getDefaultMonth(dateStr, availableMonths = []) {
@@ -2118,24 +2162,69 @@
         mSel.value = State.filters.month;
       }
 
-      const states = [...new Set(records.map(r => r.state).filter(Boolean))].sort();
-      const aoms = [...new Set(records.map(r => r.aom).filter(Boolean))].sort();
-      const vms = [...new Set(records.map(r => r.userName).filter(Boolean))].sort();
+      this.updateFilterDropdowns();
+    },
+
+    updateFilterDropdowns() {
+      const f = State.filters;
+      const monthRecs = State.records.filter(r => !f.month || f.month === 'all' || !r.month || r.month === f.month);
+
+      const getOptionsFor = (excludeKey, field) => {
+        const subset = monthRecs.filter(r => {
+          if (excludeKey !== 'state' && f.state && r.state !== f.state) return false;
+          if (excludeKey !== 'branch' && f.branch && r.branch !== f.branch) return false;
+          if (excludeKey !== 'aom' && f.aom && r.aom !== f.aom) return false;
+          if (excludeKey !== 'vm' && f.vm && r.userName !== f.vm) return false;
+          return true;
+        });
+        return [...new Set(subset.map(r => r[field]).filter(Boolean))].sort();
+      };
+
+      const states = getOptionsFor('state', 'state');
+      const branches = getOptionsFor('branch', 'branch');
+      const aoms = getOptionsFor('aom', 'aom');
+      const vms = getOptionsFor('vm', 'userName');
+
+      if (f.state && !states.includes(f.state)) f.state = '';
+      if (f.branch && !branches.includes(f.branch)) f.branch = '';
+      if (f.aom && !aoms.includes(f.aom)) f.aom = '';
+      if (f.vm && !vms.includes(f.vm)) f.vm = '';
 
       const sSel = document.getElementById('filterState');
-      sSel.innerHTML = '<option value="">All States (' + states.length + ')</option>' + 
-        states.map(s => `<option value="${s}">${s}</option>`).join('');
-      sSel.value = State.filters.state;
+      if (sSel) {
+        sSel.innerHTML = '<option value="">All States (' + states.length + ')</option>' + 
+          states.map(s => `<option value="${s}">${s}</option>`).join('');
+        sSel.value = f.state;
+      }
+
+      const bSel = document.getElementById('filterBranch');
+      if (bSel) {
+        bSel.innerHTML = '<option value="">All Branches (' + branches.length + ')</option>' + 
+          branches.map(b => `<option value="${b}">${b}</option>`).join('');
+        bSel.value = f.branch;
+      }
 
       const aSel = document.getElementById('filterAOM');
-      aSel.innerHTML = '<option value="">All AOMs (' + aoms.length + ')</option>' + 
-        aoms.map(a => `<option value="${a}">${a}</option>`).join('');
-      aSel.value = State.filters.aom;
+      if (aSel) {
+        aSel.innerHTML = '<option value="">All AOMs (' + aoms.length + ')</option>' + 
+          aoms.map(a => `<option value="${a}">${a}</option>`).join('');
+        aSel.value = f.aom;
+      }
 
       const vSel = document.getElementById('filterVM');
-      vSel.innerHTML = '<option value="">All Field VMs (' + vms.length + ')</option>' + 
-        vms.map(v => `<option value="${v}">${v}</option>`).join('');
-      vSel.value = State.filters.vm;
+      if (vSel) {
+        vSel.innerHTML = '<option value="">All Field VMs (' + vms.length + ')</option>' + 
+          vms.map(v => `<option value="${v}">${v}</option>`).join('');
+        vSel.value = f.vm;
+      }
+
+      // Sync the sidebar active filter count badge
+      const activeCount = [f.state, f.branch, f.aom, f.vm].filter(Boolean).length;
+      const badge = document.getElementById('filtersToggleBadge');
+      if (badge) {
+        badge.textContent = activeCount;
+        badge.classList.toggle('visible', activeCount > 0);
+      }
     },
 
     getFilteredRecords() {
@@ -2143,6 +2232,7 @@
       return State.records.filter(r => {
         if (f.month && f.month !== 'all' && r.month && r.month !== f.month) return false;
         if (f.state && r.state !== f.state) return false;
+        if (f.branch && r.branch !== f.branch) return false;
         if (f.aom && r.aom !== f.aom) return false;
         if (f.vm && r.userName !== f.vm) return false;
         return true;
@@ -2179,6 +2269,7 @@
       const f = State.filters;
       const active = [];
       if (f.state) active.push({ k: 'state', label: 'State: ' + f.state });
+      if (f.branch) active.push({ k: 'branch', label: 'Branch: ' + f.branch });
       if (f.aom) active.push({ k: 'aom', label: 'AOM: ' + f.aom });
       if (f.vm) active.push({ k: 'vm', label: 'VM: ' + f.vm });
 
@@ -3551,8 +3642,9 @@
       filtered.sort((a, b) => {
         if (k === 'rank') return (a.rank - b.rank) * asc;
         if (k === 'vm') return a.userName.localeCompare(b.userName) * asc;
-        if (k === 'aom') return a.aom.localeCompare(b.aom) * asc;
+        if (k === 'baseTown') return a.baseTown.localeCompare(b.baseTown) * asc;
         if (k === 'branch') return a.branch.localeCompare(b.branch) * asc;
+        if (k === 'aom') return a.aom.localeCompare(b.aom) * asc;
         if (k === 'state') return a.state.localeCompare(b.state) * asc;
         if (k === 'coverage') return (a.coveragePct - b.coveragePct) * asc;
         if (k === 'visits') return (a.visitAchPct - b.visitAchPct) * asc;
@@ -3569,16 +3661,15 @@
 
       const tbody = document.getElementById('masterTableBody');
       if (!pageRecords.length) {
-        tbody.innerHTML = '<tr><td colspan="15" style="text-align:center; padding:24px; color:var(--ink-faint);">No matching VM records found</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="13" style="text-align:center; padding:24px; color:var(--ink-faint);">No matching VM records found</td></tr>';
       } else {
         tbody.innerHTML = pageRecords.map(r => `
           <tr>
             <td><span class="rank-pill ${r.rank <= 5 ? 'rank-gold' : r.rank > 65 ? 'rank-bottom' : 'rank-top'}">${r.rank}</span></td>
             <td><b>${r.userName}</b></td>
-            <td style="font-family:var(--font-mono); font-size:11.5px;">${r.userCode}</td>
-            <td>${r.aom}</td>
-            <td>${r.state}</td>
             <td>${r.baseTown}</td>
+            <td>${r.branch}</td>
+            <td>${r.aom}</td>
             <td><b>${Utils.fmtPct(r.coveragePct, 1)}</b> <span style="font-size:11px; color:var(--ink-faint);">(${r.coverageAch}/${r.coverageTarget})</span></td>
             <td><b>${Utils.fmtPct(r.visitAchPct, 1)}</b> <span style="font-size:11px; color:var(--ink-faint);">(${r.visitAch}/${r.visitsTarget})</span></td>
             <td>${Utils.fmtPct(r.productiveVisitPct, 1)}</td>
