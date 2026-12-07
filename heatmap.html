@@ -87,9 +87,72 @@
       }
     }
 
-    /* Clean light-neutral basemap styling so heat zones & colored PINs pop clearly */
-    #indiaMap .leaflet-tile-pane {
-      filter: saturate(0.35) brightness(1.05) contrast(0.93);
+    /* Map Canvas & Flag Marker Styling */
+    #indiaMap {
+      background: #dce6f2;
+    }
+    body.dark-theme #indiaMap {
+      background: #0b162e;
+    }
+    .vm-flag-icon {
+      background: transparent;
+      border: none;
+    }
+    .vm-flag-wrap {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      transform: translate(-3px, -22px);
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    .vm-flag-svg {
+      width: 20px;
+      height: 24px;
+      filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.45));
+      flex-shrink: 0;
+      transition: transform 0.15s ease;
+    }
+    .vm-flag-wrap:hover .vm-flag-svg {
+      transform: scale(1.18);
+    }
+    .vm-flag-label {
+      background: rgba(15, 23, 42, 0.86);
+      color: #ffffff;
+      font-size: 9.5px;
+      font-weight: 700;
+      font-family: var(--font-body);
+      padding: 1.5px 5px;
+      border-radius: 4px;
+      white-space: nowrap;
+      border: 1px solid rgba(251, 191, 36, 0.65);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      line-height: 1.25;
+      margin-bottom: 10px;
+    }
+    .hm-flag-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1.5px solid #d97706;
+      background: rgba(245, 158, 11, 0.14);
+      color: #b45309;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    body.dark-theme .hm-flag-toggle {
+      color: #fcd34d;
+    }
+    .hm-flag-toggle:not(.active) {
+      border-color: var(--surface-border);
+      background: var(--surface-hover);
+      color: var(--ink-faint);
+      font-weight: 600;
     }
 
     .heatmap-shell {
@@ -1324,6 +1387,11 @@
                   <span>📍 Location PIN Only</span>
                 </button>
               </div>
+
+              <button type="button" class="hm-flag-toggle active" id="btnToggleVMFlags" title="Show/Hide VM Base City Flags">
+                <span>🚩 VM Base Flags</span>
+                <span id="vmFlagCountBadge" style="font-family:var(--font-mono);font-size:10.5px;">(0)</span>
+              </button>
             </div>
 
             <div class="hm-toolbar-right">
@@ -1364,6 +1432,10 @@
                 <span class="hm-legend-swatch" style="background:#3b82f6;"></span>
                 <span>Visit Pending</span>
               </div>
+              <div class="hm-legend-row" style="margin-top:5px;padding-top:5px;border-top:1px solid rgba(100,116,139,0.2);">
+                <svg width="13" height="15" viewBox="0 0 20 24" style="flex-shrink:0;"><path d="M4 2v20" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/><path d="M4 3h13l-2.8 4.2L17 11.5H4z" fill="#f59e0b" stroke="#b45309" stroke-width="1.2"/></svg>
+                <span>VM Base Town</span>
+              </div>
               <div class="hm-legend-heatbar" id="legendHeatSection">
                 <div class="hm-legend-title" style="margin-bottom:2px;">Outlet Density</div>
                 <div class="hm-heat-gradient"></div>
@@ -1392,6 +1464,20 @@
 
     const INDIA_CENTER = [22.5937, 78.9629];
     const INDIA_ZOOM = 5;
+    const INDIA_BOUNDS = [[6.5, 68.0], [37.5, 97.5]];
+
+    // Verified coordinates for VM Base towns whose name differs from Store City spelling
+    const VM_BASE_COORDS = {
+      'banet (chowari, chamba)': [32.4357, 76.0209],
+      'barhan (agra)': [27.3267, 78.1877],
+      'davanagere': [14.4644, 75.9218],
+      'maldah': [25.0108, 88.1411],
+      'moradabad': [28.8386, 78.7733],
+      'patiala (sanour)': [30.2903, 76.4535],
+      'prayagraj': [25.4358, 81.8463],
+      'shivmoga': [13.9299, 75.5681],
+      'vizag': [17.6868, 83.2185]
+    };
 
     const STATUS_COLORS = {
       'Productive': '#10b981',
@@ -1824,9 +1910,11 @@
     const State = {
       allPlotted: [],
       filtered: [],
+      vmBaseCoordMap: new Map(), // vmBase -> [lat, lng]
       totalStores: 0,
       skippedCoords: 0,
       viewMode: 'combined', // 'combined' | 'heatmap' | 'pins'
+      showVMFlags: true,
       breakdownGroup: 'zone', // 'zone' | 'branch'
       filters: {
         search: '',
@@ -1847,6 +1935,9 @@
       map: null,
       heatLayer: null,
       clusterGroup: null,
+      vmFlagGroup: null,
+      maskLayer: null,
+      stateBorderLayer: null,
       pinIconCache: {},
 
       init() {
@@ -1854,14 +1945,37 @@
           center: INDIA_CENTER,
           zoom: INDIA_ZOOM,
           minZoom: 4,
-          maxZoom: 18,
+          maxZoom: 16,
+          maxBounds: [[4.5, 65.5], [39.0, 100.0]],
+          maxBoundsViscosity: 0.88,
           preferCanvas: true
         });
 
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-          maxZoom: 19
+        // Custom z-index panes: tiles (200) < India world-mask (350) < state borders (360) < heatmap (400) < PINs (600) < VM Flags (650)
+        this.map.createPane('indiaMaskPane');
+        this.map.getPane('indiaMaskPane').style.zIndex = 350;
+        this.map.getPane('indiaMaskPane').style.pointerEvents = 'none';
+
+        this.map.createPane('stateBordersPane');
+        this.map.getPane('stateBordersPane').style.zIndex = 360;
+        this.map.getPane('stateBordersPane').style.pointerEvents = 'none';
+
+        this.map.createPane('vmFlagPane');
+        this.map.getPane('vmFlagPane').style.zIndex = 650;
+
+        // English-only keyless basemap (Esri World Light Gray Base + English Reference Labels)
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+          maxZoom: 16
         }).addTo(this.map);
+
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+          attribution: '',
+          maxZoom: 16
+        }).addTo(this.map);
+
+        // Load official India states GeoJSON + inverted World Mask (hides all other countries)
+        this.loadIndiaBoundary();
 
         this.clusterGroup = L.markerClusterGroup({
           chunkedLoading: true,
@@ -1872,6 +1986,8 @@
           showCoverageOnHover: false,
           disableClusteringAtZoom: 15
         });
+
+        this.vmFlagGroup = L.layerGroup().addTo(this.map);
 
         this.heatLayer = L.heatLayer([], {
           radius: 22,
@@ -1885,6 +2001,173 @@
             1.0: '#ef4444'
           }
         });
+      },
+
+      async loadIndiaBoundary() {
+        try {
+          const resp = await fetch('india_boundary.json');
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const geo = await resp.json();
+
+          const isDark = document.body.classList.contains('dark-theme');
+          const maskFill = isDark ? '#0b162e' : '#dce6f2';
+
+          // 1. World Mask hiding all non-India countries
+          if (geo.mask) {
+            this.maskLayer = L.geoJSON(geo.mask, {
+              pane: 'indiaMaskPane',
+              interactive: false,
+              style: {
+                fillColor: maskFill,
+                fillOpacity: 1,
+                fillRule: 'evenodd',
+                color: '#1e3a8a',
+                weight: 1.6,
+                opacity: 0.85
+              }
+            }).addTo(this.map);
+          }
+
+          // 2. Crisp India State Borders
+          if (geo.states) {
+            this.stateBorderLayer = L.geoJSON(geo.states, {
+              pane: 'stateBordersPane',
+              interactive: false,
+              style: {
+                fill: false,
+                color: isDark ? '#64748b' : '#334155',
+                weight: 1.25,
+                opacity: 0.78
+              }
+            }).addTo(this.map);
+          }
+        } catch (err) {
+          console.warn('Could not load india_boundary.json:', err);
+        }
+      },
+
+      updateBoundaryTheme() {
+        const isDark = document.body.classList.contains('dark-theme');
+        if (this.maskLayer) {
+          this.maskLayer.setStyle({ fillColor: isDark ? '#0b162e' : '#dce6f2' });
+        }
+        if (this.stateBorderLayer) {
+          this.stateBorderLayer.setStyle({ color: isDark ? '#64748b' : '#334155' });
+        }
+      },
+
+      createVMFlagIcon(baseName) {
+        return L.divIcon({
+          className: 'vm-flag-icon',
+          html: `
+            <div class="vm-flag-wrap" title="VM Base: ${Utils.esc(baseName)}">
+              <svg class="vm-flag-svg" viewBox="0 0 20 24" fill="none">
+                <circle cx="4" cy="22" r="2" fill="#0f172a"/>
+                <path d="M4 2v20" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>
+                <path d="M4 2.5h14l-3 4.5 3 4.5H4z" fill="#f59e0b" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round"/>
+              </svg>
+              <span class="vm-flag-label">${Utils.esc(baseName)}</span>
+            </div>
+          `,
+          iconSize: [20, 24],
+          iconAnchor: [4, 22],
+          popupAnchor: [8, -22]
+        });
+      },
+
+      buildVMFlagPopupHTML(info) {
+        const vms = Array.from(info.users).sort().join(', ') || '—';
+        const aoms = Array.from(info.aoms).sort().join(', ') || '—';
+        const tmms = Array.from(info.tmms).sort().join(', ') || '—';
+        const branches = Array.from(info.branches).sort().join(', ') || '—';
+        const zones = Array.from(info.zones).sort().join(', ') || '—';
+        return `
+          <div class="popup-card">
+            <div class="popup-head" style="background:linear-gradient(135deg,#92400e 0%,#d97706 100%);">
+              <div class="popup-store-name">🚩 VM Base: ${Utils.esc(info.name)}</div>
+              <div class="popup-store-codes" style="color:#fef3c7;">${info.total.toLocaleString()} Mapped Outlets in Current View</div>
+            </div>
+            <div class="popup-body">
+              <div class="popup-row">
+                <span class="popup-row-label">Mapped VMs (${info.users.size})</span>
+                <span class="popup-row-val"><b>${Utils.esc(vms)}</b></span>
+              </div>
+              <div class="popup-row">
+                <span class="popup-row-label">Territory</span>
+                <span class="popup-row-val">Zone: ${Utils.esc(zones)} | Branch: ${Utils.esc(branches)}</span>
+              </div>
+              <div class="popup-row">
+                <span class="popup-row-label">Management</span>
+                <span class="popup-row-val">AOM: ${Utils.esc(aoms)} | TMM: ${Utils.esc(tmms)}</span>
+              </div>
+              <div class="popup-row">
+                <span class="popup-row-label">Outlet Visit Breakdown</span>
+                <span class="popup-row-val">
+                  <span class="popup-status-pill popup-status-productive">Prod: ${info.prod}</span>
+                  <span class="popup-status-pill popup-status-unproductive">Unprod: ${info.unprod}</span>
+                  <span class="popup-status-pill popup-status-pending">Pending: ${info.pending}</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        `;
+      },
+
+      renderVMFlags(records) {
+        if (!this.map || !this.vmFlagGroup) return;
+        this.vmFlagGroup.clearLayers();
+
+        // Aggregate all VM Bases represented by the currently filtered outlets
+        const baseAgg = new Map();
+        for (const r of records) {
+          if (!r.vb) continue;
+          let info = baseAgg.get(r.vb);
+          if (!info) {
+            info = {
+              name: r.vb,
+              total: 0,
+              prod: 0,
+              unprod: 0,
+              pending: 0,
+              users: new Set(),
+              aoms: new Set(),
+              tmms: new Set(),
+              branches: new Set(),
+              zones: new Set()
+            };
+            baseAgg.set(r.vb, info);
+          }
+          info.total++;
+          if (r.vs === 'Productive') info.prod++;
+          else if (r.vs === 'Unproductive') info.unprod++;
+          else info.pending++;
+          if (r.un) info.users.add(r.un);
+          if (r.aom) info.aoms.add(r.aom);
+          if (r.tmm) info.tmms.add(r.tmm);
+          if (r.br) info.branches.add(r.br);
+          if (r.zn) info.zones.add(r.zn);
+        }
+
+        const badge = document.getElementById('vmFlagCountBadge');
+        if (badge) badge.textContent = `(${baseAgg.size})`;
+
+        const flagCoords = [];
+        if (!State.showVMFlags) return flagCoords;
+
+        for (const [baseName, info] of baseAgg.entries()) {
+          const coord = State.vmBaseCoordMap.get(baseName);
+          if (!coord) continue;
+          flagCoords.push(coord);
+          const marker = L.marker(coord, {
+            pane: 'vmFlagPane',
+            icon: this.createVMFlagIcon(baseName),
+            zIndexOffset: 500
+          });
+          marker.bindPopup(() => this.buildVMFlagPopupHTML(info), { maxWidth: 320 });
+          this.vmFlagGroup.addLayer(marker);
+        }
+
+        return flagCoords;
       },
 
       getPinIcon(status) {
@@ -1984,20 +2267,31 @@
           this.clusterGroup.addLayers(markers);
           this.clusterGroup.addTo(this.map);
         }
+
+        // Always render mapped VM Base city flags for the filtered outlets
+        return this.renderVMFlags(records);
       },
 
-      fitToFiltered(records) {
+      fitToIndia() {
+        if (!this.map) return;
+        this.map.fitBounds(INDIA_BOUNDS, { padding: [14, 14], animate: true });
+      },
+
+      fitToFiltered(records, extraCoords = []) {
         if (!this.map) return;
         if (!records || records.length === 0) {
-          this.map.setView(INDIA_CENTER, INDIA_ZOOM, { animate: true });
+          this.fitToIndia();
           return;
         }
         const latLngs = records.map(r => [r.lat, r.lng]);
+        if (extraCoords && extraCoords.length) {
+          for (const c of extraCoords) latLngs.push(c);
+        }
         const bounds = L.latLngBounds(latLngs);
         if (bounds.isValid()) {
-          this.map.fitBounds(bounds, { padding: [28, 28], maxZoom: 13, animate: true });
+          this.map.fitBounds(bounds, { padding: [36, 36], maxZoom: 12, animate: true });
         } else {
-          this.map.setView(INDIA_CENTER, INDIA_ZOOM, { animate: true });
+          this.fitToIndia();
         }
       }
     };
@@ -2153,9 +2447,23 @@
           });
         });
 
+        // Toggle VM Base Flags
+        const vmFlagBtn = document.getElementById('btnToggleVMFlags');
+        if (vmFlagBtn) {
+          vmFlagBtn.addEventListener('click', () => {
+            State.showVMFlags = !State.showVMFlags;
+            vmFlagBtn.classList.toggle('active', State.showVMFlags);
+            MapEngine.renderVMFlags(State.filtered);
+          });
+        }
+
         // Reset India View
         document.getElementById('btnResetIndiaView').addEventListener('click', () => {
-          MapEngine.fitToFiltered(State.filtered);
+          if (this.countActiveFilters() > 0) {
+            MapEngine.fitToFiltered(State.filtered);
+          } else {
+            MapEngine.fitToIndia();
+          }
         });
 
         // Export CSV
@@ -2169,6 +2477,7 @@
           document.body.classList.toggle('dark-theme');
           const isDark = document.body.classList.contains('dark-theme');
           document.getElementById('themeIcon').textContent = isDark ? '🌙' : '☀️';
+          MapEngine.updateBoundaryTheme();
         });
       },
 
@@ -2186,10 +2495,48 @@
         }
       },
 
+      buildVMBaseCoordMap(records) {
+        const median = (arr) => {
+          const s = arr.slice().sort((a, b) => a - b);
+          const mid = Math.floor(s.length / 2);
+          return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+        };
+        const cityMatches = new Map();
+        const allMatches = new Map();
+
+        for (const r of records) {
+          if (!r.vb) continue;
+          if (!allMatches.has(r.vb)) allMatches.set(r.vb, { lats: [], lngs: [] });
+          allMatches.get(r.vb).lats.push(r.lat);
+          allMatches.get(r.vb).lngs.push(r.lng);
+
+          if (r.ct && r.ct.toLowerCase() === r.vb.toLowerCase()) {
+            if (!cityMatches.has(r.vb)) cityMatches.set(r.vb, { lats: [], lngs: [] });
+            cityMatches.get(r.vb).lats.push(r.lat);
+            cityMatches.get(r.vb).lngs.push(r.lng);
+          }
+        }
+
+        const coordMap = new Map();
+        for (const [vb, pts] of allMatches.entries()) {
+          const override = VM_BASE_COORDS[vb.toLowerCase()];
+          if (override) {
+            coordMap.set(vb, override);
+          } else if (cityMatches.has(vb)) {
+            const cm = cityMatches.get(vb);
+            coordMap.set(vb, [median(cm.lats), median(cm.lngs)]);
+          } else {
+            coordMap.set(vb, [median(pts.lats), median(pts.lngs)]);
+          }
+        }
+        State.vmBaseCoordMap = coordMap;
+      },
+
       ingestParsedData(parsed, sourceLabel) {
         State.allPlotted = parsed.plotted;
         State.totalStores = parsed.totalStores;
         State.skippedCoords = parsed.skippedCoords;
+        this.buildVMBaseCoordMap(parsed.plotted);
 
         // Update coordinate status pill
         document.getElementById('pillPlottedCount').textContent = parsed.plotted.length.toLocaleString();
@@ -2365,7 +2712,14 @@
         }
 
         this.renderKPIs(result);
-        MapEngine.render(result);
+        const flagCoords = MapEngine.render(result);
+
+        // Automatically zoom to focus on the filtered territory (or full India when unfiltered)
+        if (activeCount > 0) {
+          MapEngine.fitToFiltered(result, flagCoords);
+        } else {
+          MapEngine.fitToIndia();
+        }
       },
 
       renderKPIs(rows) {
