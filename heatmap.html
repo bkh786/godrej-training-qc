@@ -1436,6 +1436,10 @@
                 <svg width="13" height="15" viewBox="0 0 20 24" style="flex-shrink:0;"><path d="M4 2v20" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/><path d="M4 3h13l-2.8 4.2L17 11.5H4z" fill="#f59e0b" stroke="#b45309" stroke-width="1.2"/></svg>
                 <span>VM Base Town</span>
               </div>
+              <div class="hm-legend-row" id="legendLinksRow" style="display:none;margin-top:4px;">
+                <svg width="14" height="10" viewBox="0 0 14 10" style="flex-shrink:0;"><line x1="0" y1="5" x2="14" y2="5" stroke="#d97706" stroke-width="2" stroke-dasharray="3,2"/></svg>
+                <span>VM Base &rarr; Outlet Link</span>
+              </div>
               <div class="hm-legend-heatbar" id="legendHeatSection">
                 <div class="hm-legend-title" style="margin-bottom:2px;">Outlet Density</div>
                 <div class="hm-heat-gradient"></div>
@@ -1936,6 +1940,8 @@
       heatLayer: null,
       clusterGroup: null,
       vmFlagGroup: null,
+      vmLinksGroup: null,
+      vmLinksRenderer: null,
       maskLayer: null,
       stateBorderLayer: null,
       pinIconCache: {},
@@ -1951,7 +1957,7 @@
           preferCanvas: true
         });
 
-        // Custom z-index panes: tiles (200) < India world-mask (350) < state borders (360) < heatmap (400) < PINs (600) < VM Flags (650)
+        // Custom z-index panes: tiles (200) < India world-mask (350) < state borders (360) < VM-Outlet links (380) < heatmap (400) < PINs (600) < VM Flags (650)
         this.map.createPane('indiaMaskPane');
         this.map.getPane('indiaMaskPane').style.zIndex = 350;
         this.map.getPane('indiaMaskPane').style.pointerEvents = 'none';
@@ -1959,6 +1965,10 @@
         this.map.createPane('stateBordersPane');
         this.map.getPane('stateBordersPane').style.zIndex = 360;
         this.map.getPane('stateBordersPane').style.pointerEvents = 'none';
+
+        this.map.createPane('vmLinksPane');
+        this.map.getPane('vmLinksPane').style.zIndex = 380;
+        this.map.getPane('vmLinksPane').style.pointerEvents = 'none';
 
         this.map.createPane('vmFlagPane');
         this.map.getPane('vmFlagPane').style.zIndex = 650;
@@ -1987,6 +1997,8 @@
           disableClusteringAtZoom: 15
         });
 
+        this.vmLinksRenderer = L.canvas({ pane: 'vmLinksPane', padding: 0.5 });
+        this.vmLinksGroup = L.layerGroup().addTo(this.map);
         this.vmFlagGroup = L.layerGroup().addTo(this.map);
 
         this.heatLayer = L.heatLayer([], {
@@ -2170,6 +2182,42 @@
         return flagCoords;
       },
 
+      // Draw straight lines directly from each VM Base location to every filtered outlet (ONLY when any filter is active)
+      renderVMOutletLinks(records, isFiltered) {
+        if (!this.map || !this.vmLinksGroup) return;
+        this.vmLinksGroup.clearLayers();
+
+        const legendRow = document.getElementById('legendLinksRow');
+        if (!isFiltered || !records || records.length === 0) {
+          if (legendRow) legendRow.style.display = 'none';
+          return;
+        }
+
+        if (legendRow) legendRow.style.display = 'flex';
+
+        // Adjust opacity gracefully based on line count so dense selections stay clean & readable
+        const lineOpacity = records.length > 800 ? 0.28 : (records.length > 250 ? 0.42 : 0.62);
+        const lineWeight = records.length > 800 ? 1.0 : 1.35;
+
+        for (let i = 0; i < records.length; i++) {
+          const r = records[i];
+          if (!r.vb) continue;
+          const baseCoord = State.vmBaseCoordMap.get(r.vb);
+          if (!baseCoord) continue;
+          const color = STATUS_COLORS[r.vs] || '#d97706';
+          const line = L.polyline([baseCoord, [r.lat, r.lng]], {
+            renderer: this.vmLinksRenderer,
+            pane: 'vmLinksPane',
+            color,
+            weight: lineWeight,
+            opacity: lineOpacity,
+            dashArray: '4, 3',
+            interactive: false
+          });
+          this.vmLinksGroup.addLayer(line);
+        }
+      },
+
       getPinIcon(status) {
         const key = status || 'Visit Pending';
         if (!this.pinIconCache[key]) {
@@ -2234,8 +2282,8 @@
         `;
       },
 
-      render(records) {
-        if (!this.map) return;
+      render(records, isFiltered = false) {
+        if (!this.map) return [];
 
         // Clear existing layers
         if (this.map.hasLayer(this.heatLayer)) this.map.removeLayer(this.heatLayer);
@@ -2267,6 +2315,9 @@
           this.clusterGroup.addLayers(markers);
           this.clusterGroup.addTo(this.map);
         }
+
+        // Draw straight VM Base -> Outlet connection lines ONLY when any filter is active
+        this.renderVMOutletLinks(records, isFiltered);
 
         // Always render mapped VM Base city flags for the filtered outlets
         return this.renderVMFlags(records);
@@ -2443,7 +2494,7 @@
             document.querySelectorAll('.hm-mode-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             State.viewMode = btn.dataset.mode;
-            MapEngine.render(State.filtered);
+            MapEngine.render(State.filtered, this.countActiveFilters() > 0);
           });
         });
 
@@ -2712,7 +2763,7 @@
         }
 
         this.renderKPIs(result);
-        const flagCoords = MapEngine.render(result);
+        const flagCoords = MapEngine.render(result, activeCount > 0);
 
         // Automatically zoom to focus on the filtered territory (or full India when unfiltered)
         if (activeCount > 0) {
