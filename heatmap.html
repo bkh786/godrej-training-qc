@@ -1098,6 +1098,43 @@
       background: #10b981;
       border-radius: 3px;
     }
+
+    /* Full Screen Mode (keeps KPI tiles, map toolbar & Filters drawer enabled) */
+    body.hm-fullscreen-mode .dashboard-nav-sidebar,
+    body.hm-fullscreen-mode .sticky-header-wrapper {
+      display: none !important;
+    }
+    body.hm-fullscreen-mode .app-container {
+      margin-left: 0 !important;
+      padding-left: 0 !important;
+      width: 100vw !important;
+      max-width: 100vw !important;
+      height: 100vh !important;
+      overflow: hidden !important;
+    }
+    body.hm-fullscreen-mode .heatmap-shell {
+      height: 100vh !important;
+      padding: 8px 10px !important;
+      gap: 8px !important;
+      box-sizing: border-box;
+    }
+    body.hm-fullscreen-mode .hm-workspace,
+    body.hm-fullscreen-mode .hm-map-stage {
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      display: flex !important;
+      flex-direction: column !important;
+    }
+    body.hm-fullscreen-mode .hm-map-wrap {
+      flex: 1 1 auto !important;
+      height: auto !important;
+      min-height: 0 !important;
+    }
+    body.hm-fullscreen-mode #btnHeatmapFullScreen {
+      background: var(--godrej-cobalt);
+      border-color: var(--godrej-cobalt);
+      color: #ffffff;
+    }
   </style>
 </head>
 <body>
@@ -1121,6 +1158,10 @@
       <a href="heatmap.html" class="sidebar-nav-item active" id="sidebar_tabHeatmap" title="Outlet Heat Map &amp; Location PIN">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
         <span class="sidebar-nav-text">Outlet Heat Map</span>
+      </a>
+      <a href="route_map.html" class="sidebar-nav-item" id="sidebar_tabRouteMap" title="Field User Daily Route Map">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+        <span class="sidebar-nav-text">Daily Route Map</span>
       </a>
       <a href="m_score.html" class="sidebar-nav-item" id="sidebar_tabMScore" title="Merchandising Score">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
@@ -1410,6 +1451,12 @@
               <button type="button" class="hm-action-btn primary" id="btnExportCSV" title="Export currently filtered outlets to CSV">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
                 <span>Export CSV</span>
+              </button>
+
+              <button type="button" class="hm-action-btn" id="btnHeatmapFullScreen" title="Toggle Full Screen (keeps KPIs &amp; Filters active)">
+                <svg id="hmFsIconEnter" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+                <svg id="hmFsIconExit" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" style="display:none;"><path d="M4 14h6v6m10-10h-6V4m0 6 7-7M3 21l7-7"/></svg>
+                <span id="hmFsLabel">Full Screen</span>
               </button>
             </div>
           </div>
@@ -2519,6 +2566,39 @@
 
         // Export CSV
         document.getElementById('btnExportCSV').addEventListener('click', () => this.exportCSV());
+
+        // Full Screen Toggle (keeps KPI tiles, toolbar & Filters drawer enabled)
+        const syncHmFsUI = (isFs) => {
+          document.body.classList.toggle('hm-fullscreen-mode', isFs);
+          const en = document.getElementById('hmFsIconEnter');
+          const ex = document.getElementById('hmFsIconExit');
+          const lb = document.getElementById('hmFsLabel');
+          if (en) en.style.display = isFs ? 'none' : '';
+          if (ex) ex.style.display = isFs ? '' : 'none';
+          if (lb) lb.textContent = isFs ? 'Exit Full Screen' : 'Full Screen';
+          setTimeout(() => {
+            if (MapEngine && MapEngine.map) MapEngine.map.invalidateSize();
+          }, 160);
+        };
+        const fsBtn = document.getElementById('btnHeatmapFullScreen');
+        if (fsBtn) {
+          fsBtn.addEventListener('click', async () => {
+            const isFs = document.body.classList.contains('hm-fullscreen-mode') || !!document.fullscreenElement;
+            if (!isFs) {
+              syncHmFsUI(true);
+              try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (e) {}
+            } else {
+              syncHmFsUI(false);
+              try { if (document.fullscreenElement && document.exitFullscreen) await document.exitFullscreen(); } catch (e) {}
+            }
+          });
+        }
+        document.addEventListener('fullscreenchange', () => syncHmFsUI(!!document.fullscreenElement));
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && document.body.classList.contains('hm-fullscreen-mode') && !document.fullscreenElement) {
+            syncHmFsUI(false);
+          }
+        });
 
         // Live SharePoint Sync click
         document.getElementById('liveStatusBadge').addEventListener('click', () => this.syncFromSharePoint(false));

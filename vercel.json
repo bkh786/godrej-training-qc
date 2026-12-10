@@ -1,7 +1,9 @@
 {
   "version": 2,
   "rewrites": [
-    { "source": "/api/chat", "destination": "/api/chat.py" }
+    { "source": "/api/chat", "destination": "/api/chat.py" },
+    { "source": "/api/sync", "destination": "/api/sync.py" },
+    { "source": "/route-map", "destination": "/route_map.html" },
+    { "source": "/route_map", "destination": "/route_map.html" }
   ]
 }
-

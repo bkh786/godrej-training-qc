@@ -27,7 +27,9 @@ SHAREPOINT_URLS = {
     "training": "https://teamchannelplay-my.sharepoint.com/:x:/g/personal/bikash_roy1_channelplay_in/IQBRmCEH6nI8TLFuK-RVqPu0ATXbidF7rGfITZvpZH7PyAA?download=1",
     "program_performance": "https://teamchannelplay-my.sharepoint.com/:x:/g/personal/bikash_roy1_channelplay_in/IQB-EkkYdgTFQphMhXNUEfKSAWIldx1iKI_TWThpQI42w8E?e=2dQVkl&download=1",
     "branch": "https://teamchannelplay-my.sharepoint.com/:x:/g/personal/bikash_roy1_channelplay_in/IQB-EkkYdgTFQphMhXNUEfKSAWIldx1iKI_TWThpQI42w8E?e=2dQVkl&download=1",
-    "heatmap": "https://teamchannelplay-my.sharepoint.com/:x:/g/personal/bikash_roy1_channelplay_in/IQB-EkkYdgTFQphMhXNUEfKSAWIldx1iKI_TWThpQI42w8E?e=2dQVkl&download=1"
+    "heatmap": "https://teamchannelplay-my.sharepoint.com/:x:/g/personal/bikash_roy1_channelplay_in/IQB-EkkYdgTFQphMhXNUEfKSAWIldx1iKI_TWThpQI42w8E?e=2dQVkl&download=1",
+    "mvt": "https://teamchannelplay-my.sharepoint.com/:x:/g/personal/bikash_roy1_channelplay_in/IQB-EkkYdgTFQphMhXNUEfKSAWIldx1iKI_TWThpQI42w8E?e=2dQVkl&download=1",
+    "route_map": "https://teamchannelplay-my.sharepoint.com/:x:/g/personal/bikash_roy1_channelplay_in/IQB-EkkYdgTFQphMhXNUEfKSAWIldx1iKI_TWThpQI42w8E?e=2dQVkl&download=1"
 }
 
 ONEDRIVE_BASE = "/Users/bikash/Library/CloudStorage/OneDrive-ChannelplayLimited/My Laptop/0 Active Projects/Godrej VM 100838/0 Project 2.0/Reports for dashboard"
@@ -50,6 +52,14 @@ LOCAL_FALLBACKS = {
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "Godrej VM Productivity Report.xlsb"),
     ],
     "heatmap": [
+        os.path.join(ONEDRIVE_BASE, "Ops Reports", "Godrej VM Productivity Report.xlsb"),
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "Godrej VM Productivity Report.xlsb"),
+    ],
+    "mvt": [
+        os.path.join(ONEDRIVE_BASE, "Ops Reports", "Godrej VM Productivity Report.xlsb"),
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "Godrej VM Productivity Report.xlsb"),
+    ],
+    "route_map": [
         os.path.join(ONEDRIVE_BASE, "Ops Reports", "Godrej VM Productivity Report.xlsb"),
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "Godrej VM Productivity Report.xlsb"),
     ]
@@ -522,10 +532,414 @@ def sync_heatmap(opener):
     print(f"  {len(plotted):,} plotted stores, {skipped_coords:,} skipped invalid/missing coords (of {total_stores:,} stores, Visit Status col={vs_col})")
     embed_sample_data("heatmap.html", payload)
 
+
+def _parse_date_flexible(v):
+    """Parse Excel serial dates, datetime objects, or strings -> YYYY-MM-DD."""
+    if v is None or v == "":
+        return ""
+    if isinstance(v, (datetime.datetime, datetime.date)):
+        return v.strftime("%Y-%m-%d")
+    if isinstance(v, (int, float)):
+        if v > 20000:
+            return (datetime.date(1899, 12, 30) + datetime.timedelta(days=int(v))).strftime("%Y-%m-%d")
+        return ""
+    s = _norm(v)
+    if not s or s == "-":
+        return ""
+    # Strip trailing time portion if present
+    date_part = re.split(r"[,\sT]+", s)[0].strip()
+    m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})$", date_part)
+    if m:
+        return f"{int(m.group(1)):04d}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
+    m = re.match(r"^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$", date_part)
+    if m:
+        d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if y < 100:
+            y += 2000
+        if mo > 12 and d <= 12:
+            d, mo = mo, d
+        if 1 <= mo <= 12 and 1 <= d <= 31:
+            return f"{y:04d}-{mo:02d}-{d:02d}"
+    for fmt in ("%d %b %Y", "%d-%b-%Y", "%d %B %Y", "%b %d %Y"):
+        try:
+            return datetime.datetime.strptime(s, fmt).strftime("%Y-%m-%d")
+        except ValueError:
+            pass
+    return ""
+
+
+def _parse_time_flexible(v):
+    """Parse Excel fractional day, datetime, or time strings -> (minutes_from_midnight, 'HH:MM AM/PM')."""
+    if v is None or v == "":
+        return None, ""
+    if isinstance(v, datetime.datetime):
+        mins = v.hour * 60 + v.minute
+        return mins, v.strftime("%I:%M %p").lstrip("0")
+    if isinstance(v, datetime.time):
+        mins = v.hour * 60 + v.minute
+        dt = datetime.datetime(2000, 1, 1, v.hour, v.minute)
+        return mins, dt.strftime("%I:%M %p").lstrip("0")
+    if isinstance(v, (int, float)):
+        frac = float(v) % 1.0 if float(v) >= 1.0 else float(v)
+        if 0.0 <= frac < 1.0 and float(v) > 0:
+            total_mins = int(round(frac * 1440)) % 1440
+            h, mi = divmod(total_mins, 60)
+            ampm = "AM" if h < 12 else "PM"
+            h12 = h % 12 or 12
+            return total_mins, f"{h12:02d}:{mi:02d} {ampm}"
+        return None, ""
+    s = _norm(v)
+    if not s or s == "-":
+        return None, ""
+    m = re.search(r"(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?", s, re.IGNORECASE)
+    if m:
+        h = int(m.group(1))
+        mi = int(m.group(2))
+        ap = (m.group(4) or "").lower()
+        if ap == "pm" and h < 12:
+            h += 12
+        elif ap == "am" and h == 12:
+            h = 0
+        if 0 <= h <= 23 and 0 <= mi <= 59:
+            total_mins = h * 60 + mi
+            ampm = "AM" if h < 12 else "PM"
+            h12 = h % 12 or 12
+            return total_mins, f"{h12:02d}:{mi:02d} {ampm}"
+    return None, ""
+
+
+def _parse_duration_mins(v, start_min=None, end_min=None):
+    """Parse duration into integer minutes (supports Excel fractional day, HH:MM:SS, or raw minutes)."""
+    if v is not None and v != "":
+        if isinstance(v, (int, float)):
+            fv = float(v)
+            if 0 < fv < 1.0:
+                return max(0, int(round(fv * 1440)))
+            if 1.0 <= fv <= 720.0:
+                return int(round(fv))
+        else:
+            s = _norm(v)
+            m = re.match(r"^(\d+):(\d{2})(?::(\d{2}))?$", s)
+            if m:
+                return int(m.group(1)) * 60 + int(m.group(2)) + (1 if int(m.group(3) or 0) >= 30 else 0)
+            try:
+                fv = float(re.sub(r"[^\d.]", "", s))
+                if fv > 0:
+                    return int(round(fv))
+            except ValueError:
+                pass
+    if start_min is not None and end_min is not None and end_min >= start_min:
+        return end_min - start_min
+    return 0
+
+
+def _norm_mvt_status(v):
+    s = _norm(v)
+    low = s.lower()
+    if low in ("productive", "done", "visited", "completed", "yes"):
+        return "Productive"
+    if low in ("unproductive", "not done", "skipped", "not visited", "closed", "no"):
+        return "Unproductive"
+    return "Other"
+
+
+def _find_col(hdr_lower, candidates, contains_pairs=None):
+    for cand in candidates:
+        c = cand.lower()
+        if c in hdr_lower:
+            return hdr_lower.index(c)
+    if contains_pairs:
+        for pair in contains_pairs:
+            for i, h in enumerate(hdr_lower):
+                if all(tok in h for tok in pair):
+                    return i
+    return -1
+
+
+def parse_mvt_workbook(data):
+    """Parse MVT sheet from the VM Productivity workbook with automatic PJP & Mappings fallback enrichment."""
+    is_xlsb = data[:2] == b"PK"
+    # Detect xlsb vs xlsx by trying pyxlsb first, falling back to openpyxl
+    sheets_data = {}
+    sheet_names = []
+    try:
+        with open_workbook(io.BytesIO(data)) as wb:
+            sheet_names = list(wb.sheets)
+            for target in ("MVT", "PJP LIST", "PJP", "Mappings"):
+                matched = next((s for s in wb.sheets if s.strip().lower() == target.lower()), None)
+                if matched and matched not in sheets_data:
+                    with wb.get_sheet(matched) as sh:
+                        sheets_data[matched] = [[c.v for c in row] for row in sh.rows()]
+    except Exception:
+        wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        sheet_names = list(wb.sheetnames)
+        for target in ("MVT", "PJP LIST", "PJP", "Mappings"):
+            matched = next((s for s in wb.sheetnames if s.strip().lower() == target.lower()), None)
+            if matched and matched not in sheets_data:
+                ws = wb[matched]
+                sheets_data[matched] = [list(r) for r in ws.iter_rows(values_only=True)]
+
+    mvt_sheet = next((s for s in sheets_data if s.strip().lower() == "mvt"), None)
+    if not mvt_sheet:
+        raise ValueError(f"Could not find 'MVT' sheet in workbook. Available: {sheet_names}")
+
+    # 1. Build PJP lookup maps (Store Code, Shop Code, User Code, User Name)
+    pjp_by_sc, pjp_by_sh, pjp_by_uc, pjp_by_un = {}, {}, {}, {}
+    pjp_sheet = next((s for s in sheets_data if s.strip().lower() in ("pjp list", "pjp")), None)
+    if pjp_sheet and sheets_data[pjp_sheet]:
+        p_rows = sheets_data[pjp_sheet]
+        p_hdr = [_norm(h).lower() for h in p_rows[0]]
+        p_sc = _find_col(p_hdr, ["store code", "outlet code"])
+        p_sh = _find_col(p_hdr, ["shop code", "client store code"])
+        p_sn = _find_col(p_hdr, ["store name", "outlet name"])
+        p_ct = _find_col(p_hdr, ["store city", "city", "outlet city"])
+        p_st = _find_col(p_hdr, ["store state", "state"])
+        p_zn = _find_col(p_hdr, ["zone"])
+        p_br = _find_col(p_hdr, ["branch", "sub-region", "sub region", "outlet branch"])
+        p_cat = _find_col(p_hdr, ["store category", "outlet category", "store type"])
+        p_ch = _find_col(p_hdr, ["channel type", "channel"])
+        p_sub = _find_col(p_hdr, ["store sub category", "sub category"])
+        p_uc = _find_col(p_hdr, ["user code", "emp code", "visimax code"])
+        p_un = _find_col(p_hdr, ["user name", "emp name", "vm name"])
+        p_vb = _find_col(p_hdr, ["vm base", "base"])
+        p_aom = _find_col(p_hdr, ["aom", "aom name"])
+        p_tmm = _find_col(p_hdr, ["tmm mapping", "tmm", "tmm name"])
+        p_dc = _find_col(p_hdr, ["last visit - display count", "display count"])
+        p_ll = _find_col(p_hdr, ["latitude/longitude", "lat long", "lat/long"], [["lat", "long"], ["lat", "lng"]])
+        p_lat = _find_col(p_hdr, ["latitude", "lat"])
+        p_lng = _find_col(p_hdr, ["longitude", "lng", "long"])
+
+        def pc(r, i):
+            return r[i] if 0 <= i < len(r) else None
+
+        for r in p_rows[1:]:
+            sc = _code_str(pc(r, p_sc))
+            sh = _code_str(pc(r, p_sh))
+            uc = _code_str(pc(r, p_uc))
+            un = _norm(pc(r, p_un))
+            coords = _parse_lat_lng(pc(r, p_ll))
+            if not coords and p_lat >= 0 and p_lng >= 0:
+                coords = _parse_lat_lng(f"{pc(r, p_lat)},{pc(r, p_lng)}")
+            rec = {
+                "lat": coords[0] if coords else None,
+                "lng": coords[1] if coords else None,
+                "sh": sh if sh and sh != "-" else "",
+                "sn": _norm(pc(r, p_sn)),
+                "ct": _norm(pc(r, p_ct)),
+                "st": _norm(pc(r, p_st)),
+                "zn": _norm(pc(r, p_zn)),
+                "br": _norm(pc(r, p_br)),
+                "cat": _norm(pc(r, p_cat)),
+                "ch": _norm(pc(r, p_ch)),
+                "sub": _norm(pc(r, p_sub)),
+                "vb": _norm(pc(r, p_vb)),
+                "aom": _norm(pc(r, p_aom)),
+                "tmm": _norm(pc(r, p_tmm)),
+                "dc": int(_num(pc(r, p_dc))) if pc(r, p_dc) not in (None, "") else None,
+            }
+            if sc and (sc not in pjp_by_sc or (coords and pjp_by_sc[sc]["lat"] is None)):
+                pjp_by_sc[sc] = rec
+            if sh and sh != "-" and (sh not in pjp_by_sh or (coords and pjp_by_sh[sh]["lat"] is None)):
+                pjp_by_sh[sh] = rec
+            if uc and uc not in pjp_by_uc:
+                pjp_by_uc[uc] = {k: rec[k] for k in ("vb", "aom", "tmm", "zn", "br")}
+            if un and un.lower() not in pjp_by_un:
+                pjp_by_un[un.lower()] = {"uc": uc, **{k: rec[k] for k in ("vb", "aom", "tmm", "zn", "br")}}
+
+    # 2. Build Mappings lookup (User -> AOM, Branch -> TMM / AOM / Zone)
+    map_by_uc, map_by_un, map_by_br = {}, {}, {}
+    map_sheet = next((s for s in sheets_data if s.strip().lower() == "mappings"), None)
+    if map_sheet and sheets_data[map_sheet]:
+        for r in sheets_data[map_sheet][1:]:
+            uc = _code_str(r[1] if len(r) > 1 else None)
+            un = _norm(r[2] if len(r) > 2 else None)
+            aom_v = _norm(r[3] if len(r) > 3 else None)
+            if uc and aom_v:
+                map_by_uc[uc] = aom_v
+            if un and aom_v:
+                map_by_un[un.lower()] = aom_v
+            br_v = _norm(r[7] if len(r) > 7 else None)
+            tmm_v = _norm(r[8] if len(r) > 8 else None)
+            ba_v = _norm(r[9] if len(r) > 9 else None)
+            zn_v = _norm(r[10] if len(r) > 10 else None)
+            if br_v:
+                map_by_br[br_v.lower()] = {"tmm": tmm_v, "aom": ba_v, "zn": zn_v}
+
+    # 3. Dynamically inspect MVT sheet headers
+    m_rows = sheets_data[mvt_sheet]
+    if not m_rows:
+        raise ValueError("MVT sheet is empty.")
+    m_hdr = [_norm(h).lower() for h in m_rows[0]]
+
+    i_un = _find_col(m_hdr, ["user name", "emp name", "visitor", "vm name", "employee name"])
+    i_uc = _find_col(m_hdr, ["user code", "emp code", "visimax code", "employee code"])
+    i_vb = _find_col(m_hdr, ["vm base", "base", "user base"])
+    i_aom = _find_col(m_hdr, ["aom", "aom name"])
+    i_tmm = _find_col(m_hdr, ["tmm mapping", "tmm", "tmm name"])
+    i_br = _find_col(m_hdr, ["outlet branch", "branch", "sub-region", "sub region"])
+    i_st = _find_col(m_hdr, ["state", "store state", "outlet state"])
+    i_zn = _find_col(m_hdr, ["zone"])
+
+    i_sc = _find_col(m_hdr, ["store code", "outlet code"])
+    i_sh = _find_col(m_hdr, ["client store code", "shop code", "outlet shop code"])
+    i_sn = _find_col(m_hdr, ["store name", "outlet name"])
+    i_ct = _find_col(m_hdr, ["outlet city", "store city", "city"])
+    i_ch = _find_col(m_hdr, ["channel type", "channel"])
+    i_cat = _find_col(m_hdr, ["outlet category", "store category", "store type"])
+    i_sub = _find_col(m_hdr, ["store sub category", "outlet classification", "sub category"])
+
+    i_dt = _find_col(m_hdr, ["plan date", "visit date", "date"])
+    i_ci = _find_col(m_hdr, ["start time", "check-in", "check in", "visit check-in time", "check-in time", "timestamp"])
+    i_co = _find_col(m_hdr, ["end time", "check-out", "check out", "check-out time"])
+    i_dur = _find_col(m_hdr, ["time spent at outlet (hh:mm:ss)", "duration (min)", "duration", "time spent"])
+    i_vs = _find_col(m_hdr, ["visit status", "campaign status", "status"])
+    i_cis = _find_col(m_hdr, ["check-in status", "check in status"])
+    i_pl = _find_col(m_hdr, ["visit type", "planned / unplanned", "planned/unplanned", "planned"])
+    i_rmk = _find_col(m_hdr, ["no check-in remarks", "not done reason", "remarks"])
+    i_dc = _find_col(m_hdr, ["display count", "last visit - display count", "final productivity"])
+
+    i_lat = _find_col(m_hdr, ["latitude", "lat"])
+    i_lng = _find_col(m_hdr, ["longitude", "lng", "long"])
+    i_ll = _find_col(m_hdr, ["lat long", "latitude/longitude", "lat/long", "coordinates", "location"], [["lat", "long"], ["lat", "lng"]])
+
+    def mc(r, i):
+        return r[i] if 0 <= i < len(r) else None
+
+    rows_out = []
+    total_rows = 0
+    skipped_coords = 0
+    pjp_enriched_coords = 0
+
+    for r in m_rows[1:]:
+        if not any(c is not None and str(c).strip() != "" for c in r):
+            continue
+        un = _norm(mc(r, i_un))
+        sn = _norm(mc(r, i_sn))
+        sc = _code_str(mc(r, i_sc))
+        if not un and not sn and not sc:
+            continue
+        total_rows += 1
+
+        d_str = _parse_date_flexible(mc(r, i_dt))
+        if not d_str:
+            # Try extracting date from check-in timestamp
+            d_str = _parse_date_flexible(mc(r, i_ci))
+        if not d_str:
+            skipped_coords += 1
+            continue
+
+        sh = _code_str(mc(r, i_sh))
+        if sh == "-":
+            sh = ""
+        uc = _code_str(mc(r, i_uc))
+
+        # Lookup PJP & Mappings fallback enrichment
+        pjp_store = pjp_by_sc.get(sc) or (pjp_by_sh.get(sh) if sh else None) or {}
+        pjp_user = pjp_by_uc.get(uc) or pjp_by_un.get(un.lower()) or {}
+
+        # Coordinates: prefer MVT row's own coords, fall back to PJP store coords
+        coords = None
+        if i_lat >= 0 and i_lng >= 0:
+            coords = _parse_lat_lng(f"{mc(r, i_lat)},{mc(r, i_lng)}")
+        if not coords and i_ll >= 0:
+            coords = _parse_lat_lng(mc(r, i_ll))
+        if not coords and pjp_store.get("lat") is not None and pjp_store.get("lng") is not None:
+            coords = (pjp_store["lat"], pjp_store["lng"])
+            pjp_enriched_coords += 1
+
+        if not coords:
+            skipped_coords += 1
+            continue
+
+        br = _norm(mc(r, i_br)) or pjp_store.get("br") or pjp_user.get("br") or ""
+        br_map = map_by_br.get(br.lower(), {})
+        zn = _norm(mc(r, i_zn)) or pjp_store.get("zn") or pjp_user.get("zn") or br_map.get("zn") or ""
+        aom = _norm(mc(r, i_aom)) or pjp_store.get("aom") or pjp_user.get("aom") or map_by_uc.get(uc) or map_by_un.get(un.lower()) or br_map.get("aom") or ""
+        tmm = _norm(mc(r, i_tmm)) or pjp_store.get("tmm") or pjp_user.get("tmm") or br_map.get("tmm") or ""
+        vb = _norm(mc(r, i_vb)) or pjp_user.get("vb") or pjp_store.get("vb") or ""
+        st = _norm(mc(r, i_st)) or pjp_store.get("st") or ""
+        ct = _norm(mc(r, i_ct)) or pjp_store.get("ct") or ""
+        ch = _norm(mc(r, i_ch)) or pjp_store.get("ch") or ""
+        cat = _norm(mc(r, i_cat)) or pjp_store.get("cat") or ""
+        sub = _norm(mc(r, i_sub)) or pjp_store.get("sub") or ""
+        sh = sh or pjp_store.get("sh") or ""
+
+        ci_min, ci_str = _parse_time_flexible(mc(r, i_ci))
+        co_min, co_str = _parse_time_flexible(mc(r, i_co))
+        dur = _parse_duration_mins(mc(r, i_dur), ci_min, co_min)
+
+        vs_raw = _norm(mc(r, i_vs))
+        vs = _norm_mvt_status(vs_raw)
+        cis = _norm(mc(r, i_cis))
+        pl = _norm(mc(r, i_pl)) or "Planned"
+        rmk = _norm(mc(r, i_rmk))
+        if rmk == "-":
+            rmk = ""
+        dc_val = mc(r, i_dc)
+        dc = int(_num(dc_val)) if dc_val not in (None, "") else (pjp_store.get("dc") if pjp_store.get("dc") is not None else 0)
+
+        rows_out.append({
+            "d": d_str,
+            "un": un or "Unknown User",
+            "uc": uc,
+            "vb": vb,
+            "aom": aom,
+            "tmm": tmm,
+            "br": br,
+            "st": st,
+            "zn": zn,
+            "sc": sc,
+            "sh": sh,
+            "sn": sn or pjp_store.get("sn") or f"Store {sc}",
+            "ct": ct,
+            "ch": ch,
+            "cat": cat,
+            "sub": sub,
+            "ci": ci_str,
+            "cm": ci_min if ci_min is not None else -1,
+            "co": co_str,
+            "dur": dur,
+            "vs": vs,
+            "vsRaw": vs_raw,
+            "cis": cis,
+            "pl": pl,
+            "rmk": rmk,
+            "dc": dc,
+            "lat": coords[0],
+            "lng": coords[1],
+        })
+
+    # Sort deterministically by date asc, user name asc, check-in minute asc
+    rows_out.sort(key=lambda x: (x["d"], x["un"].lower(), x["cm"] if x["cm"] >= 0 else 99999, x["sn"].lower()))
+    has_tmm = any(bool(r["tmm"]) for r in rows_out)
+
+    return {
+        "meta": {
+            "sheetName": mvt_sheet,
+            "totalRows": total_rows,
+            "validRows": len(rows_out),
+            "skippedCoords": skipped_coords,
+            "pjpEnrichedCoords": pjp_enriched_coords,
+            "hasTmm": has_tmm,
+            "syncedAt": datetime.datetime.now().strftime("%d %b %Y, %I:%M %p"),
+        },
+        "rows": rows_out,
+    }
+
+
+def sync_mvt(opener):
+    print("\n--- Syncing route_map.html & data_mvt.json (Field User Daily Route Map — MVT) ---")
+    data = fetch_url_data(opener, SHAREPOINT_URLS["mvt"], LOCAL_FALLBACKS.get("mvt"), timeout=90, label="VM Productivity (MVT Route Map)")
+    payload = parse_mvt_workbook(data)
+    with open("data_mvt.json", "w", encoding="utf-8") as f:
+        json.dump(payload, f, separators=(",", ":"))
+    print(f"  ✓ Wrote data_mvt.json ({payload['meta']['validRows']:,} valid visits, {payload['meta']['pjpEnrichedCoords']:,} PJP-enriched coords, {payload['meta']['skippedCoords']:,} skipped)")
+    embed_sample_data("route_map.html", payload)
+
 def auto_push_to_github():
     print("\n--- Pushing updates to GitHub ---")
     try:
-        subprocess.run(["git", "add", "index.html", "training.html", "m_score.html", "program_performance.html", "branch.html", "heatmap.html", "sync_datasets.py"], check=True)
+        subprocess.run(["git", "add", "index.html", "training.html", "m_score.html", "program_performance.html", "branch.html", "heatmap.html", "route_map.html", "data_mvt.json", "sync_datasets.py"], check=True)
         # Check if there are changes to commit
         res = subprocess.run(["git", "diff", "--staged", "--quiet"])
         if res.returncode != 0:
@@ -562,6 +976,7 @@ def run_sync_once():
         ("program_performance.html (VM Performance)", sync_program_performance),
         ("branch.html (Branch Performance)", sync_branch),
         ("heatmap.html (Outlet Heat Map)", sync_heatmap),
+        ("route_map.html (Field User Daily Route Map)", sync_mvt),
     ]
 
     success_count = 0
@@ -623,6 +1038,10 @@ def watch_mode(interval=5):
             time.sleep(interval)
 
 def main():
+    if "--only-mvt" in sys.argv:
+        opener = get_opener()
+        sync_mvt(opener)
+        return
     if "--watch" in sys.argv:
         watch_mode()
     else:
