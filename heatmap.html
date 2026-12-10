@@ -35,9 +35,13 @@
       flex-shrink: 1;
     }
     .main-header .brand-logo-img {
-      height: 28px !important;
+      height: 30px !important;
       width: auto;
       flex-shrink: 0;
+      background: #ffffff;
+      padding: 3px 12px !important;
+      border-radius: 20px !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
     }
     .main-header .brand-title {
       font-size: 15.5px !important;
@@ -1134,6 +1138,61 @@
       background: var(--godrej-cobalt);
       border-color: var(--godrej-cobalt);
       color: #ffffff;
+    }
+
+    /* Mobile-Friendly Heat Map Layout (<= 768px) */
+    @media (max-width: 768px) {
+      .heatmap-shell {
+        padding: 4px 2px 10px !important;
+        gap: 7px !important;
+      }
+      .hm-kpi-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+      }
+      .hm-kpi-card {
+        padding: 7px 9px !important;
+      }
+      .hm-kpi-card:last-child {
+        grid-column: span 2;
+      }
+      .hm-kpi-val {
+        font-size: 17px !important;
+      }
+      .hm-map-toolbar {
+        padding: 6px 8px !important;
+        gap: 6px !important;
+      }
+      .hm-toolbar-left,
+      .hm-toolbar-right {
+        width: 100%;
+        flex-wrap: wrap !important;
+        gap: 5px !important;
+      }
+      .hm-mode-switcher {
+        width: 100%;
+        display: grid !important;
+        grid-template-columns: repeat(3, 1fr) !important;
+      }
+      .hm-mode-btn {
+        font-size: 10.5px !important;
+        padding: 5px 4px !important;
+        justify-content: center;
+      }
+      .hm-map-wrap {
+        height: 60vh !important;
+        min-height: 360px !important;
+      }
+      .hm-map-legend {
+        bottom: 10px !important;
+        right: 10px !important;
+        padding: 6px 8px !important;
+        font-size: 10px !important;
+        min-width: 128px !important;
+      }
+      .leaflet-popup-content {
+        width: min(78vw, 285px) !important;
+      }
     }
   </style>
 </head>

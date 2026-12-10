@@ -27,7 +27,15 @@
       gap: 10px !important;
     }
     .main-header .brand-section { gap: 10px !important; min-width: 0; flex-shrink: 1; }
-    .main-header .brand-logo-img { height: 28px !important; width: auto; flex-shrink: 0; }
+    .main-header .brand-logo-img {
+      height: 30px !important;
+      width: auto;
+      flex-shrink: 0;
+      background: #ffffff;
+      padding: 3px 12px !important;
+      border-radius: 20px !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+    }
     .main-header .brand-title { font-size: 15.5px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .main-header .center-pill-badge { height: 30px !important; padding: 3px 12px !important; flex-shrink: 0; }
     .main-header .channelplay-logo-img { height: 18px !important; width: auto; }
@@ -1076,6 +1084,127 @@
       flex: 1 1 auto !important;
       height: auto !important;
       min-height: 0 !important;
+    }
+
+    /* Mobile-Friendly Layout (<= 768px) */
+    @media (max-width: 768px) {
+      .rm-shell {
+        padding: 4px 2px 10px !important;
+        gap: 7px !important;
+      }
+      .rm-filter-bar {
+        padding: 8px 9px !important;
+        gap: 6px !important;
+      }
+      .rm-group-pre {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        width: 100%;
+        gap: 6px !important;
+      }
+      .rm-group-primary {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        width: 100%;
+        gap: 6px !important;
+      }
+      .rm-group-actions {
+        width: 100%;
+        margin-left: 0 !important;
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 6px !important;
+      }
+      .rm-select,
+      .rm-select-date {
+        max-width: 100% !important;
+        min-width: 0 !important;
+        width: 100% !important;
+        height: 34px !important;
+        font-size: 12px !important;
+      }
+      .rm-user-picker {
+        max-width: 100% !important;
+        min-width: 0 !important;
+        width: 100% !important;
+        flex: 1 1 auto !important;
+      }
+      .rm-user-trigger {
+        height: 34px !important;
+        font-size: 12px !important;
+      }
+      .rm-user-dropdown {
+        width: min(92vw, 320px) !important;
+      }
+      .rm-date-stepper-row {
+        width: 100%;
+      }
+      .rm-date-stepper-row .rm-select-date {
+        flex: 1 1 auto;
+      }
+      .rm-step-btn,
+      .rm-action-btn {
+        height: 34px !important;
+        justify-content: center;
+      }
+      .rm-kpi-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+      }
+      .rm-kpi-card {
+        padding: 7px 9px 8px !important;
+      }
+      .rm-kpi-head {
+        flex-wrap: wrap !important;
+        gap: 3px !important;
+      }
+      .rm-kpi-title {
+        font-size: 9.5px !important;
+        white-space: normal !important;
+        line-height: 1.15 !important;
+      }
+      .rm-kpi-pill {
+        font-size: 9px !important;
+        padding: 1.5px 5px !important;
+      }
+      .rm-kpi-body {
+        flex-wrap: wrap !important;
+        gap: 2px 6px !important;
+      }
+      .rm-kpi-val {
+        font-size: 16.5px !important;
+      }
+      .rm-kpi-val.val-range {
+        font-size: 12px !important;
+      }
+      .rm-kpi-sub {
+        font-size: 10px !important;
+      }
+      .rm-map-card {
+        min-height: 370px !important;
+        height: 56vh !important;
+      }
+      .rm-map-wrap {
+        min-height: 300px !important;
+      }
+      .rm-map-toolbar {
+        padding: 5px 8px !important;
+        gap: 6px !important;
+      }
+      .rm-legend {
+        gap: 6px 8px !important;
+        font-size: 10px !important;
+      }
+      .rm-timeline-card {
+        max-height: 48vh !important;
+      }
+      .leaflet-popup-content {
+        width: min(78vw, 285px) !important;
+      }
+      body.rm-fullscreen-mode .rm-shell {
+        overflow-y: auto !important;
+      }
     }
   </style>
 </head>
