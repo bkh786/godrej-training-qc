@@ -451,13 +451,16 @@ def sync_heatmap(opener):
     idx_ch = col_idx("channel type")
     idx_sub = col_idx("store sub category")
     idx_tt = col_idx("town type")
+    idx_adv = col_idx("advisor")
     idx_uc = col_idx("user code")
     idx_un = col_idx("user name")
     idx_vb = col_idx("vm base")
     idx_aom = col_idx("aom")
     idx_tmm = col_idx("tmm mapping")
     idx_lvd = col_idx("last visit date")
-    idx_nvd = col_idx("nov visit date")
+    idx_nvd = col_idx("dec visit date")
+    if idx_nvd < 0:
+        idx_nvd = col_idx("nov visit date")
     idx_rmk = col_idx("last visit remarks (by aom)")
     idx_act = col_idx("active status")
     idx_dc = col_idx("last visit - display count")
@@ -498,6 +501,7 @@ def sync_heatmap(opener):
             "ch": _norm(cell(r, idx_ch)),
             "sub": _norm(cell(r, idx_sub)),
             "tt": _norm(cell(r, idx_tt)),
+            "adv": "Yes" if _norm(cell(r, idx_adv)).lower() == "yes" else "No",
             "uc": _code_str(cell(r, idx_uc)),
             "un": _norm(cell(r, idx_un)),
             "vb": _norm(cell(r, idx_vb)),
@@ -1041,6 +1045,10 @@ def main():
     if "--only-mvt" in sys.argv:
         opener = get_opener()
         sync_mvt(opener)
+        return
+    if "--only-heatmap" in sys.argv:
+        opener = get_opener()
+        sync_heatmap(opener)
         return
     if "--watch" in sys.argv:
         watch_mode()
